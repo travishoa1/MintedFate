@@ -1,0 +1,41 @@
+name: MintedFate auction refresh
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '6,21,36,51 * * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node refresh.mjs
+        env:
+          EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+          EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+      - run: |
+          mkdir public
+          cp index.html public/
+          if test -f feed.json; then cp feed.json public/; fi
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'schedule' || hashFiles('feed.json') != ''
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
+        if: github.event_name != 'schedule' || hashFiles('feed.json') != ''
+        id: deploy
